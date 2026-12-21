@@ -1,0 +1,1 @@
+"EPUB metadata scanner module."""

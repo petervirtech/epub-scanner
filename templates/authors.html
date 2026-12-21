@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Auteurs{% endblock %}
+
+{% block content %}
+<div class="authors-list">
+    <h1>Auteurs</h1>
+
+    <div class="search-section">
+        <form method="get" action="{{ url_for('main.authors') }}">
+            <input type="text" name="q" placeholder="Zoek auteur..." value="{{ request.args.get('q', '') }}">
+            <button type="submit">Zoeken</button>
+        </form>
+    </div>
+
+    <div class="authors-grid">
+        {% for author in authors_data %}
+        <div class="author-card">
+            <h3><a href="{{ url_for('main.author', author_id=author.id) }}">{{ author.author_name }}</a></h3>
+
+            {% if author.book_count %}
+            <p class="author-stats">Aantal boeken: {{ author.book_count }}</p>
+            {% endif %}
+
+            {% if author.books %}
+            <div class="author-books">
+                <h4>Boeken:</h4>
+                <ul>
+                    {% for book in author.books[:5] %}
+                    <li><a href="{{ url_for('main.book_detail', book_id=book.id) }}">{{ book.title }}</a></li>
+                    {% endfor %}
+                    {% if author.books|length > 5 %}
+                    <li><em>en {{ author.books|length - 5 }} meer...</em></li>
+                    {% endif %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if total_pages > 1 %}
+    <div class="pagination">
+        {% if page > 1 %}
+        <a href="{{ url_for('main.authors', page=page-1, q=request.args.get('q', '')) }}" class="prev">← Vorige</a>
+        {% endif %}
+
+        <span>Pagina {{ page }} van {{ total_pages }}</span>
+
+        {% if page < total_pages %}
+        <a href="{{ url_for('main.authors', page=page+1, q=request.args.get('q', '')) }}" class="next">Volgende →</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

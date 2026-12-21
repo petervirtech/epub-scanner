@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}{{ book.title }}{% endblock %}
+
+{% block content %}
+<div class="book-detail">
+    <div class="book-header">
+        <div class="book-cover-large">
+            {% if book.cover_image %}
+            <img src="{{ url_for('main.serve_cover', filename=book.cover_image.split('/')[-1]) }}" alt="Cover van {{ book.title }}">
+            {% else %}
+            <div class="no-cover-large">
+                <span>Geen cover</span>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="book-meta">
+            <h1>{{ book.title }}</h1>
+
+            {% if book.authors %}
+            <p class="author-large">
+                {% for author in book.authors.split(',') %}
+                <a href="{{ url_for('main.author', author_id=author) }}">{{ author }}</a>{% if not loop.last %}, {% endif %}
+                {% endfor %}
+            </p>
+            {% endif %}
+
+            {% if book.series %}
+            <p class="series">
+                <strong> serie:</strong>
+                {% for series in book.series.split(',') %}
+                <a href="{{ url_for('main.series', series_id=series) }}">{{ series }}</a>{% if not loop.last %}, {% endif %}
+                {% endfor %}
+            </p>
+            {% endif %}
+
+            <div class="book-info">
+                {% if book.publisher %}
+                <p><strong>Uitgever:</strong> {{ book.publisher }}</p>
+                {% endif %}
+
+                {% if book.pub_year %}
+                <p><strong>Jaar:</strong> {{ book.pub_year }}</p>
+                {% endif %}
+
+                {% if book.isbn %}
+                <p><strong>ISBN:</strong> {{ book.isbn }}</p>
+                {% endif %}
+
+                {% if book.language %}
+                <p><strong>Taal:</strong> {{ book.language }}</p>
+                {% endif %}
+
+                {% if book.file_size %}
+                <p><strong>Bestandsgrootte:</strong> {{ "%.1f"|format(book.file_size / 1024 / 1024) }} MB</p>
+                {% endif %}
+            </div>
+
+            {% if book.tags %}
+            <div class="tags">
+                <strong>Genres:</strong>
+                {% for tag in book.tags.split(',') %}
+                <span class="tag">{{ tag.strip() }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if book.description %}
+            <div class="description">
+                <h3>Beschrijving</h3>
+                <p>{{ book.description }}</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="book-files">
+        <h2>Bronbestanden</h2>
+
+        {% if book.epub_version %}
+        <p><strong>EPUB versie:</strong> {{ book.epub_version }}</p>
+        {% endif %}
+
+        {% if book.file_path %}
+        <p><strong>Bestandspad:</strong> {{ book.file_path }}</p>
+        {% endif %}
+
+        {% if book.file_size %}
+        <p><strong>Bestandsgrootte:</strong> {{ "%.1f"|format(book.file_size / 1024 / 1024) }} MB</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

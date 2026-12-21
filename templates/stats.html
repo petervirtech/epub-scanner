@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Statistieken{% endblock %}
+
+{% block content %}
+<div class="stats">
+    <h1>Statistieken</h1>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <h3>Totaal aantal boeken</h3>
+            <p class="stat-number">{{ total_books }}</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Totaal aantal auteurs</h3>
+            <p class="stat-number">{{ total_authors }}</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Aantal series</h3>
+            <p class="stat-number">{{ total_series }}</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Aantal talen</h3>
+            <p class="stat-number">{{ total_languages }}</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Aantal uitgevers</h3>
+            <p class="stat-number">{{ total_publishers }}</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Totaal aantalgenres</h3>
+            <p class="stat-number">{{ total_tags }}</p>
+        </div>
+    </div>
+
+    <div class="recent-books">
+        <h2>Recent toegevoegde boeken</h2>
+
+        {% if recent_books %}
+        <div class="book-grid">
+            {% for book in recent_books %}
+            <div class="book-card">
+                <div class="book-cover">
+                    {% if book.cover_path %}
+                    <img src="{{ url_for('main.serve_cover', filename=book.cover_path.split('/')[-1]) }}" alt="Cover van {{ book.title }}">
+                    {% else %}
+                    <div class="no-cover">
+                        <span>Geen cover</span>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="book-info">
+                    <h3><a href="{{ url_for('main.book_detail', book_id=book.id) }}">{{ book.title }}</a></h3>
+
+                    {% if book.authors %}
+                    <p class="author">
+                        {% for author in book.authors.split(',') %}
+                        <a href="{{ url_for('main.author', author_id=author) }}">{{ author }}</a>{% if not loop.last %}, {% endif %}
+                        {% endfor %}
+                    </p>
+                    {% endif %}
+
+                    {% if book.pub_year %}
+                    <p class="year">{{ book.pub_year }}</p>
+                    {% endif %}
+
+                    {% if book.description %}
+                    <div class="description">
+                        {{ book.description[:200] }}{% if book.description|length > 200 %}...{% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

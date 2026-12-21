@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}{{ tag.tag_name }}{% endblock %}
+
+{% block content %}
+<div class="tag-detail">
+    <div class="tag-header">
+        <h1>{{ tag.tag_name }}</h1>
+        {% if tag.book_count %}
+        <p class="tag-stats">Aantal boeken met dit genre: {{ tag.book_count }}</p>
+        {% endif %}
+    </div>
+
+    <div class="books-grid">
+        {% for book in tag.books %}
+        <div class="book-card">
+            <div class="book-cover">
+                {% if book.cover_path %}
+                <img src="{{ url_for('main.serve_cover', filename=book.cover_path.split('/')[-1]) }}" alt="Cover van {{ book.title }}">
+                {% else %}
+                <div class="no-cover">
+                    <span>Geen cover</span>
+                </div>
+                {% endif %}
+            </div>
+            <div class="book-info">
+                <h3><a href="{{ url_for('main.book_detail', book_id=book.id) }}">{{ book.title }}</a></h3>
+
+                {% if book.authors %}
+                <p class="author">
+                    {% for author in book.authors.split(',') %}
+                    <a href="{{ url_for('main.author', author_id=author) }}">{{ author }}</a>{% if not loop.last %}, {% endif %}
+                    {% endfor %}
+                </p>
+                {% endif %}
+
+                {% if book.pub_year %}
+                <p class="year">{{ book.pub_year }}</p>
+                {% endif %}
+
+                {% if book.isbn %}
+                <p class="isbn">ISBN: {{ book.isbn }}</p>
+                {% endif %}
+
+                {% if book.publisher %}
+                <p class="publisher">{{ book.publisher }}</p>
+                {% endif %}
+
+                {% if book.description %}
+                <div class="description">
+                    {{ book.description[:200] }}{% if book.description|length > 200 %}...{% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

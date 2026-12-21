@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Boeken{% endblock %}
+
+{% block content %}
+<h2>Alle Boeken</h2>
+
+<div class="filters">
+    <form method="get" action="{{ url_for('main.search') }}">
+        <input type="text" name="q" placeholder="Zoek titel of beschrijving..." value="{{ request.args.get('q', '') }}">
+        <button type="submit">Zoeken</button>
+    </form>
+</div>
+
+<div class="book-grid">
+    {% for book in books %}
+    <div class="book-card">
+        <div class="book-cover">
+            {% if book.cover_image %}
+            <img src="{{ url_for('main.serve_cover', filename=book.cover_image.split('/')[-1]) }}" alt="Cover van {{ book.title }}">
+            {% else %}
+            <div class="no-cover">
+                <span>Geen cover</span>
+            </div>
+            {% endif %}
+        </div>
+        <div class="book-info">
+            <h3><a href="{{ url_for('main.book_detail', book_id=book.id) }}">{{ book.title }}</a></h3>
+            <p class="author">
+                {% if book.authors %}
+                {{ book.authors }}
+                {% else %}
+                Onbekende auteur
+                {% endif %}
+            </p>
+
+            {% if book.tags %}
+            <div class="tags">
+                {% for tag in book.tags.split(',')[:3] %}
+                <span class="tag">{{ tag.strip() }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if book.pub_year %}
+            <p class="year">{{ book.pub_year }}</p>
+            {% endif %}
+
+            {% if book.isbn %}
+            <p class="isbn">ISBN: {{ book.isbn }}</p>
+            {% endif %}
+
+            {% if book.publisher %}
+            <p class="publisher">{{ book.publisher }}</p>
+            {% endif %}
+
+            {% if book.description %}
+            <div class="description">
+                {{ book.description[:200] }}{% if book.description|length > 200 %}...{% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if total_pages > 1 %}
+<div class="pagination">
+    {% if page > 1 %}
+    <a href="{{ url_for('main.index', page=page-1) }}" class="prev">← Vorige</a>
+    {% endif %}
+
+    <span>Pagina {{ page }} van {{ total_pages }}</span>
+
+    {% if page < total_pages %}
+    <a href="{{ url_for('main.index', page=page+1) }}" class="next">Volgende →</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

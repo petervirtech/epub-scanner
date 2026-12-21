@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Genres{% endblock %}
+
+{% block content %}
+<div class="tags-list">
+    <h1>Genres</h1>
+
+    {% if tag_list %}
+    <div class="tags-grid">
+        {% for tag in tag_list %}
+        <div class="tag-card">
+            <h3><a href="{{ url_for('main.tag', tag_id=tag.id) }}">{{ tag.tag_name }}</a></h3>
+
+            {% if tag.book_count %}
+            <p class="tag-stats">Aantal boeken: {{ tag.book_count }}</p>
+            {% endif %}
+
+            {% if tag.books %}
+            <div class="tag-books">
+                {% for book in tag.books[:3] %}
+                <a href="{{ url_for('main.book_detail', book_id=book.id) }}" class="book-link" title="{{ book.title }}">
+                    {% if book.cover_path %}
+                    <img src="{{ url_for('main.serve_cover', filename=book.cover_path.split('/')[-1]) }}" alt="{{ book.title }}">
+                    {% else %}
+                    <div class="no-cover-small">
+                        <span>Geen cover</span>
+                    </div>
+                    {% endif %}
+                </a>
+                {% endfor %}
+
+                {% if tag.books|length > 3 %}
+                <p><em>en {{ tag.books|length - 3 }} meer...</em></p>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if total_pages > 1 %}
+    <div class="pagination">
+        {% if page > 1 %}
+        <a href="{{ url_for('main.tags', page=page-1, q=request.args.get('q', '')) }}" class="prev">← Vorige</a>
+        {% endif %}
+
+        <span>Pagina {{ page }} van {{ total_pages }}</span>
+
+        {% if page < total_pages %}
+        <a href="{{ url_for('main.tags', page=page+1, q=request.args.get('q', '')) }}" class="next">Volgende →</a>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% else %}
+    <p>Geen genres gevonden.</p>
+    {% endif %}
+</div>
+{% endblock %}

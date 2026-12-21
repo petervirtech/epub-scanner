@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}{{ publisher.publisher_name }}{% endblock %}
+
+{% block content %}
+<div class="publisher-detail">
+    <div class="publisher-header">
+        <h1>{{ publisher.publisher_name }}</h1>
+
+        {% if publisher.book_count %}
+        <p class="publisher-stats">Aantal boeken van deze uitgever: {{ publisher.book_count }}</p>
+        {% endif %}
+    </div>
+
+    <div class="books-grid">
+        {% for book in publisher.books %}
+        <div class="book-card">
+            <div class="book-cover">
+                {% if book.cover_path %}
+                <img src="{{ url_for('main.serve_cover', filename=book.cover_path.split('/')[-1]) }}" alt="Cover van {{ book.title }}">
+                {% else %}
+                <div class="no-cover">
+                    <span>Geen cover</span>
+                </div>
+                {% endif %}
+            </div>
+            <div class="book-info">
+                <h3><a href="{{ url_for('main.book_detail', book_id=book.id) }}">{{ book.title }}</a></h3>
+
+                {% if book.authors %}
+                <p class="author">
+                    {% for author in book.authors.split(',') %}
+                    {{ author }}{% if not loop.last %}, {% endif %}
+                    {% endfor %}
+                </p>
+                {% endif %}
+
+                {% if book.pub_year %}
+                <p class="year">{{ book.pub_year }}</p>
+                {% endif %}
+
+                {% if book.isbn %}
+                <p class="isbn">ISBN: {{ book.isbn }}</p>
+                {% endif %}
+
+                {% if book.description %}
+                <div class="description">
+                    {{ book.description[:200] }}{% if book.description|length > 200 %}...{% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

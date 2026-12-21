@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Talen{% endblock %}
+
+{% block content %}
+<div class="languages-list">
+    <h1>Talen</h1>
+
+    {% if language_list %}
+    <div class="languages-grid">
+        {% for lang in language_list %}
+        <div class="language-card">
+            <h3><a href="{{ url_for('main.language', lang_code=lang.lang_code) }}">{{ lang.lang_name }}</a></h3>
+
+            {% if lang.book_count %}
+            <p class="language-stats">Aantal boeken: {{ lang.book_count }}</p>
+            {% endif %}
+
+            {% if lang.books %}
+            <div class="language-books">
+                {% for book in lang.books[:3] %}
+                <a href="{{ url_for('main.book_detail', book_id=book.id) }}" class="book-link" title="{{ book.title }}">
+                    {% if book.cover_path %}
+                    <img src="{{ url_for('main.serve_cover', filename=book.cover_path.split('/')[-1]) }}" alt="{{ book.title }}">
+                    {% else %}
+                    <div class="no-cover-small">
+                        <span>Geen cover</span>
+                    </div>
+                    {% endif %}
+                </a>
+                {% endfor %}
+
+                {% if lang.books|length > 3 %}
+                <p><em>en {{ lang.books|length - 3 }} meer...</em></p>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if total_pages > 1 %}
+    <div class="pagination">
+        {% if page > 1 %}
+        <a href="{{ url_for('main.languages', page=page-1, q=request.args.get('q', '')) }}" class="prev">← Vorige</a>
+        {% endif %}
+
+        <span>Pagina {{ page }} van {{ total_pages }}</span>
+
+        {% if page < total_pages %}
+        <a href="{{ url_for('main.languages', page=page+1, q=request.args.get('q', '')) }}" class="next">Volgende →</a>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% else %}
+    <p>Geen talen gevonden.</p>
+    {% endif %}
+</div>
+{% endblock %}

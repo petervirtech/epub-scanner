@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ title }}{% endblock %} - EPUB Scanner</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1><a href="{{ url_for('main.index') }}">EPUB Scanner</a></h1>
+            <nav>
+                <ul>
+                    <li><a href="{{ url_for('main.index') }}">Boeken</a></li>
+                    <li><a href="{{ url_for('main.authors') }}">Auteurs</a></li>
+                    <li><a href="{{ url_for('main.series_list') }}">Series</a></li>
+                    <li><a href="{{ url_for('main.tags') }}">Genres</a></li>
+                    <li><a href="{{ url_for('main.stats') }}">Statistieken</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <div class="container">
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2025 EPUB Scanner. powered by Python, Flask en SQLite.</p>
+        </div>
+    </footer>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
