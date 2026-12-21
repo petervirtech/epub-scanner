@@ -1,7 +1,7 @@
-"Database operaties en queries."""
+"""Database operaties en queries."""
 import sqlite3
-from pathlib import Path
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import config
@@ -176,259 +176,207 @@ def init_db(db_path=None):
 
 def upsert_book(conn, book_data):
     """
-    Insert or update a book entry.
-    Returns the book ID.
+    Insert of update een boek op basis van file_path.
+    Geeft (book_id, is_new) terug. Commit gebeurt door de aanroeper.
     """
     cursor = conn.cursor()
 
-    # Check if exists
     cursor.execute("SELECT id FROM books WHERE file_path = ?", (book_data["file_path"],))
     row = cursor.fetchone()
 
+    values = (
+        book_data.get("title", ""),
+        book_data.get("sort_title", ""),
+        book_data.get("subtitle", ""),
+        book_data.get("series", ""),
+        book_data.get("series_number", 0),
+        book_data.get("genre", ""),
+        book_data.get("publisher", ""),
+        book_data.get("published_date", ""),
+        book_data.get("language_code", ""),
+        book_data.get("author_name", ""),
+        book_data.get("author_sortname", ""),
+        book_data.get("author_lf_name", ""),
+        book_data.get("author_front_name", ""),
+        book_data.get("pub_year", 0),
+        book_data.get("publisher_place", ""),
+        book_data.get("isbn", ""),
+        book_data.get("description", ""),
+        book_data.get("cover_image", ""),
+        book_data.get("file_path", ""),
+        book_data.get("epub_version", ""),
+        book_data.get("opf_metadata", ""),
+        book_data.get("file_size", 0),
+        book_data.get("file_mtime", 0),
+    )
+
     if row:
-        # Update
-        book_id = row[0]
         cursor.execute("""
             UPDATE books
             SET title = ?, sort_title = ?, subtitle = ?, series = ?, series_number = ?,
                 genre = ?, publisher = ?, published_date = ?, language_code = ?,
-                author_name = ?, author_sortname = ?, author_lf_name = ?, author_front_name = ?,
-                pub_year = ?, publisher_place = ?, isbn = ?,
+                author_name = ?, author_sortname = ?, author_lf_name = ?,
+                author_front_name = ?, pub_year = ?, publisher_place = ?, isbn = ?,
                 description = ?, cover_image = ?, file_path = ?,
                 epub_version = ?, opf_metadata = ?,
                 updated_at = CURRENT_TIMESTAMP, last_modified = ?,
                 file_size = ?, file_mtime = ?
             WHERE id = ?
-        """, (
-            book_data.get("title", ""),
-            book_data.get("sort_title", ""),
-            book_data.get("subtitle", ""),
-            book_data.get("series", ""),
-            book_data.get("series_number", 0),
-            book_data.get("genre", ""),
-            book_data.get("publisher", ""),
-            book_data.get("published_date", ""),
-            book_data.get("language_code", ""),
-            book_data.get("author_name", ""),
-            book_data.get("author_sortname", ""),
-            book_data.get("author_lf_name", ""),
-            book_data.get("author_front_name", ""),
-            book_data.get("pub_year", 0),
-            book_data.get("publisher_place", ""),
-            book_data.get("isbn", ""),
-            book_data.get("description", ""),
-            book_data.get("cover_image", ""),
-            book_data.get("file_path", ""),
-            book_data.get("epub_version", ""),
-            book_data.get("opf_metadata", ""),
-            book_data.get("file_mtime", 0),
-            book_data.get("file_size", 0),
-            book_id
-        ))
-    else:
-        # Insert
-        cursor.execute("""
-            INSERT INTO books (
-                title, sort_title, subtitle, series, series_number,
-                genre, publisher, published_date, language_code,
-                author_name, author_sortname, author_lf_name, author_front_name,
-                pub_year, publisher_place, isbn,
-                description, cover_image, file_path,
-                epub_version, opf_metadata,
-                file_size, file_mtime
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            book_data.get("title", ""),
-            book_data.get("sort_title", ""),
-            book_data.get("subtitle", ""),
-            book_data.get("series", ""),
-            book_data.get("series_number", 0),
-            book_data.get("genre", ""),
-            book_data.get("publisher", ""),
-            book_data.get("published_date", ""),
-            book_data.get("language_code", ""),
-            book_data.get("author_name", ""),
-            book_data.get("author_sortname", ""),
-            book_data.get("author_lf_name", ""),
-            book_data.get("author_front_name", ""),
-            book_data.get("pub_year", 0),
-            book_data.get("publisher_place", ""),
-            book_data.get("isbn", ""),
-            book_data.get("description", ""),
-            book_data.get("cover_image", ""),
-            book_data.get("file_path", ""),
-            book_data.get("epub_version", ""),
-            book_data.get("opf_metadata", ""),
-            book_data.get("file_size", 0),
-            book_data.get("file_mtime", 0)
-        ))
+        """, values + (book_data.get("file_mtime", 0), row[0]))
+        return row[0], False
 
-        book_id = cursor.lastrowid
-
-    conn.commit()
-    return book_id
+    cursor.execute("""
+        INSERT INTO books (
+            title, sort_title, subtitle, series, series_number,
+            genre, publisher, published_date, language_code,
+            author_name, author_sortname, author_lf_name, author_front_name,
+            pub_year, publisher_place, isbn,
+            description, cover_image, file_path,
+            epub_version, opf_metadata,
+            file_size, file_mtime
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, values)
+    return cursor.lastrowid, True
 
 
-def upsert_author(conn, author_name):
-    """
-    Insert or update author.
-    Returns the author ID.
-    """
+def ensure_author(conn, author_name, sortname="", lf_name="", front_name=""):
+    """Insert auteur als die nog niet bestaat; geeft het author_id terug."""
     cursor = conn.cursor()
-
     cursor.execute("SELECT id FROM authors WHERE author_name = ?", (author_name,))
     row = cursor.fetchone()
-
     if row:
-        author_id = row[0]
-        # Update book_count
-        cursor.execute("UPDATE authors SET book_count = book_count + 1 WHERE id = ?", (author_id,))
-    else:
-        # Insert
-        cursor.execute("""
-            INSERT INTO authors (author_name, author_sortname, author_lf_name, author_front_name, book_count)
-            VALUES (?, ?, ?, ?, 1)
-        """, (author_name, "", "", ""))
-
-        author_id = cursor.lastrowid
-
-    conn.commit()
-    return author_id
+        return row[0]
+    cursor.execute(
+        """
+        INSERT INTO authors (author_name, author_sortname, author_lf_name,
+                             author_front_name, book_count)
+        VALUES (?, ?, ?, ?, 0)
+        """,
+        (author_name, sortname, lf_name, front_name),
+    )
+    return cursor.lastrowid
 
 
-def upsert_series(conn, series_name):
-    """
-    Insert or update series.
-    Returns the series ID.
-    """
+def ensure_series(conn, series_name):
+    """Insert series als die nog niet bestaat; geeft het series_id terug."""
     cursor = conn.cursor()
-
     cursor.execute("SELECT id FROM series WHERE series_name = ?", (series_name,))
     row = cursor.fetchone()
-
     if row:
-        series_id = row[0]
-        # Update book_count
-        cursor.execute("UPDATE series SET book_count = book_count + 1 WHERE id = ?", (series_id,))
-    else:
-        # Insert
-        cursor.execute("""
-            INSERT INTO series (series_name, series_sortname, book_count)
-            VALUES (?, ?, 1)
-        """, (series_name, series_name))
-
-        series_id = cursor.lastrowid
-
-    conn.commit()
-    return series_id
+        return row[0]
+    cursor.execute(
+        "INSERT INTO series (series_name, series_sortname, book_count) VALUES (?, ?, 0)",
+        (series_name, series_name),
+    )
+    return cursor.lastrowid
 
 
-def upsert_tag(conn, tag_name):
-    """
-    Insert or update tag.
-    Returns the tag ID.
-    """
+def ensure_tag(conn, tag_name):
+    """Insert tag als die nog niet bestaat; geeft het tag_id terug."""
     cursor = conn.cursor()
-
     cursor.execute("SELECT id FROM tags WHERE tag_name = ?", (tag_name,))
     row = cursor.fetchone()
-
     if row:
-        tag_id = row[0]
-        # Update book_count
-        cursor.execute("UPDATE tags SET book_count = book_count + 1 WHERE id = ?", (tag_id,))
-    else:
-        # Insert
-        cursor.execute("""
-            INSERT INTO tags (tag_name, tag_color, book_count)
-            VALUES (?, '#4A90E2', 1)
-        """, (tag_name,))
-
-        tag_id = cursor.lastrowid
-
-    conn.commit()
-    return tag_id
+        return row[0]
+    cursor.execute(
+        "INSERT INTO tags (tag_name, tag_color, book_count) VALUES (?, '#4A90E2', 0)",
+        (tag_name,),
+    )
+    return cursor.lastrowid
 
 
-def upsert_language(conn, lang_code):
-    """
-    Insert or update language.
-    Returns the language ID.
-    """
+def ensure_language(conn, lang_code, lang_name=None):
+    """Insert taal als die nog niet bestaat; geeft het language_id terug."""
     cursor = conn.cursor()
-
     cursor.execute("SELECT id FROM languages WHERE lang_code = ?", (lang_code,))
     row = cursor.fetchone()
-
     if row:
-        lang_id = row[0]
-        # Update book_count
-        cursor.execute("UPDATE languages SET book_count = book_count + 1 WHERE id = ?", (lang_id,))
-    else:
-        # Insert
-        cursor.execute("""
-            INSERT INTO languages (lang_code, lang_name, book_count)
-            VALUES (?, ?, 1)
-        """, (lang_code, lang_code))
-
-        lang_id = cursor.lastrowid
-
-    conn.commit()
-    return lang_id
+        return row[0]
+    cursor.execute(
+        "INSERT INTO languages (lang_code, lang_name, book_count) VALUES (?, ?, 0)",
+        (lang_code, lang_name or lang_code),
+    )
+    return cursor.lastrowid
 
 
-def upsert_publisher(conn, publisher_name):
-    """
-    Insert or update publisher.
-    Returns the publisher ID.
-    """
+def ensure_publisher(conn, publisher_name):
+    """Insert uitgever als die nog niet bestaat; geeft het publisher_id terug."""
     cursor = conn.cursor()
-
-    cursor.execute("SELECT id FROM publishers WHERE publisher_name = ?", (publisher_name,))
+    cursor.execute(
+        "SELECT id FROM publishers WHERE publisher_name = ?", (publisher_name,)
+    )
     row = cursor.fetchone()
-
     if row:
-        pub_id = row[0]
-        # Update book_count
-        cursor.execute("UPDATE publishers SET book_count = book_count + 1 WHERE id = ?", (pub_id,))
-    else:
-        # Insert
-        cursor.execute("""
-            INSERT INTO publishers (publisher_name, publisher_sortname, book_count)
-            VALUES (?, ?, 1)
-        """, (publisher_name, publisher_name))
-
-        pub_id = cursor.lastrowid
-
-    conn.commit()
-    return pub_id
+        return row[0]
+    cursor.execute(
+        """
+        INSERT INTO publishers (publisher_name, publisher_sortname, book_count)
+        VALUES (?, ?, 0)
+        """,
+        (publisher_name, publisher_name),
+    )
+    return cursor.lastrowid
 
 
 def link_book_author(conn, book_id, author_id):
-    """Link book en author."""
-    cursor = conn.cursor()
-    cursor.execute("""
-        INSERT OR IGNORE INTO book_authors (book_id, author_id)
-        VALUES (?, ?)
-    """, (book_id, author_id))
-    conn.commit()
+    """Link boek en auteur (idempotent)."""
+    conn.execute(
+        "INSERT OR IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)",
+        (book_id, author_id),
+    )
 
 
 def link_book_series(conn, book_id, series_id):
-    """Link book en series."""
-    cursor = conn.cursor()
-    cursor.execute("""
-        INSERT OR IGNORE INTO book_series (book_id, series_id)
-        VALUES (?, ?)
-    """, (book_id, series_id))
-    conn.commit()
+    """Link boek en series (idempotent)."""
+    conn.execute(
+        "INSERT OR IGNORE INTO book_series (book_id, series_id) VALUES (?, ?)",
+        (book_id, series_id),
+    )
 
 
 def link_book_tag(conn, book_id, tag_id):
-    """Link book en tag."""
-    cursor = conn.cursor()
-    cursor.execute("""
-        INSERT OR IGNORE INTO book_tags (book_id, tag_id)
-        VALUES (?, ?)
-    """, (book_id, tag_id))
+    """Link boek en tag (idempotent)."""
+    conn.execute(
+        "INSERT OR IGNORE INTO book_tags (book_id, tag_id) VALUES (?, ?)",
+        (book_id, tag_id),
+    )
+
+
+def recompute_counts(conn):
+    """Herbereken book_count voor alle entiteitstabellen na een scan."""
+    conn.execute(
+        """
+        UPDATE authors SET book_count = (
+            SELECT COUNT(*) FROM book_authors WHERE book_authors.author_id = authors.id
+        )
+        """
+    )
+    conn.execute(
+        """
+        UPDATE series SET book_count = (
+            SELECT COUNT(*) FROM book_series WHERE book_series.series_id = series.id
+        )
+        """
+    )
+    conn.execute(
+        """
+        UPDATE tags SET book_count = (
+            SELECT COUNT(*) FROM book_tags WHERE book_tags.tag_id = tags.id
+        )
+        """
+    )
+    conn.execute(
+        """
+        UPDATE languages SET book_count = (
+            SELECT COUNT(*) FROM books WHERE books.language_code = languages.lang_code
+        )
+        """
+    )
+    conn.execute(
+        """
+        UPDATE publishers SET book_count = (
+            SELECT COUNT(*) FROM books WHERE books.publisher = publishers.publisher_name
+        )
+        """
+    )
     conn.commit()

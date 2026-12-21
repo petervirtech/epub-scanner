@@ -16,8 +16,8 @@
         {% for book in series.books %}
         <div class="book-card">
             <div class="book-cover">
-                {% if book.cover_path %}
-                <img src="{{ url_for('main.serve_cover', filename=book.cover_path.split('/')[-1]) }}" alt="Cover van {{ book.title }}">
+                {% if book.cover_image %}
+                <img src="{{ url_for('main.serve_cover', filename=book.cover_image.split('/')[-1]) }}" alt="Cover van {{ book.title }}">
                 {% else %}
                 <div class="no-cover">
                     <span>Geen cover</span>
@@ -27,12 +27,13 @@
             <div class="book-info">
                 <h3><a href="{{ url_for('main.book_detail', book_id=book.id) }}">{{ book.title }}</a></h3>
 
-                {% if book.series %}
+                {% if book.author_name %}
+                <p class="author">{{ book.author_name }}</p>
+                {% endif %}
+
+                {% if book.series_number %}
                 <p class="series">
-                    <strong>serie:</strong> {{ book.series }}
-                    {% if book.series_number %}
-                    #{{ book.series_number }}
-                    {% endif %}
+                    <strong>Deel:</strong> #{{ book.series_number }}
                 </p>
                 {% endif %}
 
@@ -58,4 +59,17 @@
         {% endfor %}
     </div>
 </div>
+
+{% if total_pages > 1 %}
+<div class="pagination">
+    {% if page > 1 %}
+    <a href="{{ url_for('main.series', series_id=series.id, page=page-1) }}" class="prev">← Vorige</a>
+    {% endif %}
+    <span>Pagina {{ page }} van {{ total_pages }}</span>
+    {% if page < total_pages %}
+    <a href="{{ url_for('main.series', series_id=series.id, page=page+1) }}" class="next">Volgende →</a>
+    {% endif %}
+</div>
+{% endif %}
+
 {% endblock %}

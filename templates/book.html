@@ -18,20 +18,27 @@
         <div class="book-meta">
             <h1>{{ book.title }}</h1>
 
-            {% if book.authors %}
+            {% if book.subtitle %}
+            <p class="subtitle">{{ book.subtitle }}</p>
+            {% endif %}
+
+            {% if book.authors_list %}
             <p class="author-large">
-                {% for author in book.authors.split(',') %}
-                <a href="{{ url_for('main.author', author_id=author) }}">{{ author }}</a>{% if not loop.last %}, {% endif %}
+                {% for author in book.authors_list %}
+                <a href="{{ url_for('main.author', author_id=author.id) }}">{{ author.name }}</a>{% if not loop.last %}, {% endif %}
                 {% endfor %}
             </p>
             {% endif %}
 
-            {% if book.series %}
+            {% if book.series_list %}
             <p class="series">
-                <strong> serie:</strong>
-                {% for series in book.series.split(',') %}
-                <a href="{{ url_for('main.series', series_id=series) }}">{{ series }}</a>{% if not loop.last %}, {% endif %}
+                <strong>Serie:</strong>
+                {% for s in book.series_list %}
+                <a href="{{ url_for('main.series', series_id=s.id) }}">{{ s.name }}</a>{% if not loop.last %}, {% endif %}
                 {% endfor %}
+                {% if book.series_number %}
+                #{{ book.series_number }}
+                {% endif %}
             </p>
             {% endif %}
 
@@ -48,8 +55,8 @@
                 <p><strong>ISBN:</strong> {{ book.isbn }}</p>
                 {% endif %}
 
-                {% if book.language %}
-                <p><strong>Taal:</strong> {{ book.language }}</p>
+                {% if book.language_code %}
+                <p><strong>Taal:</strong> {{ book.language_code }}</p>
                 {% endif %}
 
                 {% if book.file_size %}
@@ -57,11 +64,11 @@
                 {% endif %}
             </div>
 
-            {% if book.tags %}
+            {% if book.tags_list %}
             <div class="tags">
                 <strong>Genres:</strong>
-                {% for tag in book.tags.split(',') %}
-                <span class="tag">{{ tag.strip() }}</span>
+                {% for tag in book.tags_list %}
+                <a href="{{ url_for('main.tag', tag_id=tag.id) }}" class="tag">{{ tag.name }}</a>
                 {% endfor %}
             </div>
             {% endif %}

@@ -1,187 +1,174 @@
-"Uitlees EPUB metadata uit content.opf."""
-import zipfile
-import re
+"""Uitlezen van EPUB metadata uit content.opf.
+
+De parser werkt op basis van element-locals (zonder namespace-prefix),
+zodat zowel EPUB 2.0 (dc:)- als EPUB 3.0-stijlen worden ondersteund.
+"""
 import html
+import posixpath
+import re
+import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-# namespaces
-NS = {
-    "dc": "http://purl.org/dc/elements/1.1/",
-    "opf": "http://www.idpf.org/2007/opf",
-}
+
+def _local(tag):
+    """Strip namespace uit een ElementTree-tag: '{ns}title' -> 'title'."""
+    return tag.rsplit("}", 1)[-1] if "}" in tag else tag
+
+
+def _find_opf_path(zf):
+    """Vind het pad van de OPF via META-INF/container.xml, anders eerste .opf."""
+    try:
+        if "META-INF/container.xml" in zf.namelist():
+            root = ET.fromstring(zf.read("META-INF/container.xml"))
+            for el in root.iter():
+                if _local(el.tag) == "rootfile":
+                    full_path = el.get("full-path")
+                    if full_path:
+                        return full_path
+    except Exception:
+        pass
+    for name in zf.namelist():
+        if name.lower().endswith(".opf"):
+            return name
+    return None
+
+
+def _children_by_local(elem, local_name):
+    return [child for child in elem if _local(child.tag) == local_name]
+
+
+def _first_text(elem, local_name):
+    for child in _children_by_local(elem, local_name):
+        if child.text and child.text.strip():
+            return child.text.strip()
+    return ""
+
+
+def _clean_text(text):
+    """Verwijder HTML-tags/entities en normaliseer whitespace."""
+    if not text:
+        return ""
+    text = html.unescape(text)
+    text = re.sub(r"<[^>]+>", "", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _find_cover_href(root, opf_dir):
+    """Zoek de cover-href: meta name=cover, dan manifest properties, dan heuristiek."""
+    # 1. <meta name="cover" content="..."/> (EPUB 2.0)
+    for el in root.iter():
+        if _local(el.tag) == "meta" and el.get("name") == "cover":
+            href = el.get("content")
+            if href:
+                return posixpath.normpath(posixpath.join(opf_dir, href))
+
+    # 2. manifest item met properties="cover-image" (EPUB 3.0)
+    for el in root.iter():
+        if _local(el.tag) == "item" and "cover-image" in (el.get("properties") or ""):
+            href = el.get("href")
+            if href:
+                return posixpath.normpath(posixpath.join(opf_dir, href))
+
+    # 3. eerste image-item waarvan de href 'cover' bevat
+    for el in root.iter():
+        if _local(el.tag) == "item" and (el.get("media-type") or "").startswith("image/"):
+            if "cover" in (el.get("href") or "").lower():
+                return posixpath.normpath(posixpath.join(opf_dir, el.get("href")))
+
+    # 4. eerste image-item
+    for el in root.iter():
+        if _local(el.tag) == "item" and (el.get("media-type") or "").startswith("image/"):
+            href = el.get("href")
+            if href:
+                return posixpath.normpath(posixpath.join(opf_dir, href))
+    return None
 
 
 def read_epub(path):
     """
-    Lees metadata uit EPUB.
-    Geef terug: dict met title, creator, publisher, published, description,
-    language, subjects, cover_path, identifier, file_path, file_size, file_mtime.
+    Lees metadata uit een EPUB.
+
+    Geeft terug: dict met title, creators (lijst), publisher, date, language,
+    subjects (lijst), description, identifier, cover_href, epub_version,
+    file_path, file_size, file_mtime.
     """
     path = Path(path)
     result = {
         "title": "",
-        "creator": "",
+        "creators": [],
         "publisher": "",
-        "published": "",
-        "description": "",
+        "date": "",
         "language": "",
         "subjects": [],
+        "description": "",
         "identifier": "",
-        "cover_path": None,
+        "cover_href": None,
+        "epub_version": "",
         "file_path": str(path),
         "file_size": path.stat().st_size if path.exists() else 0,
         "file_mtime": path.stat().st_mtime if path.exists() else 0,
     }
 
     try:
-        with zipfile.ZipFile(path) as z:
-            # vind content.opf
-            opf_files = [n for n in z.namelist() if n.endswith(".opf")]
-            if not opf_files:
-                opf_files = [n for n in z.namelist() if "opf" in n.lower()]
-
-            if not opf_files:
+        with zipfile.ZipFile(path) as zf:
+            opf_path = _find_opf_path(zf)
+            if not opf_path:
                 return result
 
-            opf_data = z.read(opf_files[0]).decode("utf-8", errors="replace")
+            root = ET.fromstring(zf.read(opf_path).decode("utf-8", errors="replace"))
+            result["epub_version"] = root.get("version", "")
 
-            root = ET.fromstring(opf_data)
-
-            # metadata
-            metadata = root.find(".//dc:metadata", NS)
-            if metadata is None:
-                metadata = root.find(".//metadata", NS)
-
-            if metadata is not None:
-                # title
-                title = metadata.find("dc:title", NS)
-                if title is not None and title.text:
-                    result["title"] = title.text.strip()
-
-                # creator(s)
-                creators = []
-                for creator in metadata.findall("dc:creator", NS):
-                    if creator.text:
-                        creators.append(creator.text.strip())
-                if creators:
-                    result["creator"] = "; ".join(creators)
-
-                # publisher
-                publisher = metadata.find("dc:publisher", NS)
-                if publisher is not None and publisher.text:
-                    result["publisher"] = publisher.text.strip()
-
-                # date
-                date = metadata.find("dc:date", NS)
-                if date is not None and date.text:
-                    result["published"] = date.text.strip()
-
-                # language
-                lang = metadata.find("dc:language", NS)
-                if lang is not None and lang.text:
-                    result["language"] = lang.text.strip()
-
-                # subjects/genres
-                subjects = []
-                for subj in metadata.findall("dc:subject", NS):
-                    if subj.text:
-                        # split op komma voor meerdere subjects
-                        parts = [s.strip() for s in subj.text.split(",")]
-                        subjects.extend([p for p in parts if p])
-                result["subjects"] = subjects
-
-                # description
-                desc = metadata.find("dc:description", NS)
-                if desc is not None and desc.text:
-                    text = html.unescape(desc.text)
-                    text = re.sub(r"<[^>]+>", "", text)
-                    text = text.strip()
-                    result["description"] = text
-
-                # identifier
-                ident = metadata.find("dc:identifier", NS)
-                if ident is not None and ident.text:
-                    result["identifier"] = ident.text.strip()
-
-            # vind cover image
-            cover_path = None
-            for item in root.findall(".//{http://www.idpf.org/2007/opf}item", NS):
-                media_type = item.get("type", "")
-                href = item.get("href", "")
-                if "image" in media_type and "cover" in href.lower():
-                    cover_path = href
+            metadata = None
+            for el in root.iter():
+                if _local(el.tag) == "metadata":
+                    metadata = el
                     break
+            if metadata is None:
+                return result
 
-            if not cover_path:
-                # probeer eerste image
-                for item in root.findall(".//{http://www.idpf.org/2007/opf}item", NS):
-                    media_type = item.get("type", "")
-                    if "image" in media_type:
-                        cover_path = item.get("href", "")
+            result["title"] = _first_text(metadata, "title")
+            result["publisher"] = _first_text(metadata, "publisher")
+            result["date"] = _first_text(metadata, "date")
+            result["language"] = _first_text(metadata, "language")
+
+            result["creators"] = [
+                c.text.strip()
+                for c in _children_by_local(metadata, "creator")
+                if c.text and c.text.strip()
+            ]
+
+            subjects = []
+            for subj in _children_by_local(metadata, "subject"):
+                if subj.text:
+                    subjects.extend(p.strip() for p in subj.text.split(",") if p.strip())
+            result["subjects"] = subjects
+
+            desc_el = next(iter(_children_by_local(metadata, "description")), None)
+            if desc_el is not None:
+                result["description"] = _clean_text("".join(desc_el.itertext()))
+
+            # Identifier: prefereer ISBN-scheme, anders eerste identifier.
+            identifiers = _children_by_local(metadata, "identifier")
+            chosen = ""
+            for ident in identifiers:
+                scheme = next(
+                    (v for k, v in ident.attrib.items() if _local(k) == "scheme"), ""
+                )
+                if ident.text and "isbn" in scheme.lower():
+                    chosen = ident.text.strip()
+                    break
+            if not chosen:
+                for ident in identifiers:
+                    if ident.text and ident.text.strip():
+                        chosen = ident.text.strip()
                         break
+            result["identifier"] = chosen
 
-            result["cover_path"] = cover_path
+            opf_dir = posixpath.dirname(opf_path)
+            result["cover_href"] = _find_cover_href(root, opf_dir)
 
     except Exception as e:
         print(f"Fout bij inlezen van {path}: {e}")
 
     return result
-
-
-def get_cover_image(epub_path, output_dir):
-    """
-    Exporteer de cover uit het EPUB naar output_dir.
-    Returns: pad naar het opgeslagen cover, of None.
-    """
-    from PIL import Image
-    import io
-
-    epub_path = Path(epub_path)
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    try:
-        with zipfile.ZipFile(epub_path) as z:
-            # vind alle image bestanden
-            image_files = [n for n in z.namelist() if n.lower().endswith((".jpg", ".jpeg", ".png", ".gif"))]
-
-            if not image_files:
-                return None
-
-            # first image met 'cover' erin, of de eerste
-            cover_image = None
-            for img in image_files:
-                if "cover" in img.lower():
-                    cover_image = img
-                    break
-
-            if cover_image is None:
-                cover_image = image_files[0]
-
-            output_path = output_dir / f"{epub_path.stem}_cover.jpg"
-
-            with z.open(cover_image) as img_file:
-                img_data = img_file.read()
-
-            img = Image.open(io.BytesIO(img_data))
-
-            # convert naar RGB
-            if img.mode != "RGB":
-                img = img.convert("RGB")
-
-            # resize tot maximum breedte
-            max_width = 1200
-            if img.width > max_width:
-                ratio = max_width / img.width
-                new_height = int(img.height * ratio)
-                img = img.resize((max_width, new_height), Image.Resampling.LANCZOS)
-
-            # save
-            img.save(output_path, "JPEG", quality=85, optimize=True)
-
-            return str(output_path)
-
-    except Exception as e:
-        print(f"Fout bij extractie van cover van {epub_path}: {e}")
-        return None

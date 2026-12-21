@@ -14,7 +14,7 @@
     </div>
 
     <div class="authors-grid">
-        {% for author in authors_data %}
+        {% for author in authors %}
         <div class="author-card">
             <h3><a href="{{ url_for('main.author', author_id=author.id) }}">{{ author.author_name }}</a></h3>
 
@@ -29,9 +29,6 @@
                     {% for book in author.books[:5] %}
                     <li><a href="{{ url_for('main.book_detail', book_id=book.id) }}">{{ book.title }}</a></li>
                     {% endfor %}
-                    {% if author.books|length > 5 %}
-                    <li><em>en {{ author.books|length - 5 }} meer...</em></li>
-                    {% endif %}
                 </ul>
             </div>
             {% endif %}

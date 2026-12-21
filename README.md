@@ -1,13 +1,16 @@
 # EPUB Scanner
 
-Een krachtigeEPUBmetadata scanner en webcatalogus voor het beheren van groteEPUBcollecties.
+Een krachtige EPUB metadata scanner en webcatalogus voor het beheren van grote
+EPUB-collecties.
 
 ## Functionaliteit
 
-- **Metadata extractie**: titel, auteur, ISBN, uitgever, publicatiejaar, taal, beschrijving, genres
-- **Cover extractie**: exporteert cover images uitEPUBbestanden
-- **Database**: SQLite database voor snelle zoekoperaties
-- **Webinterface**: moderne, responsieve catalogus met zoekfunctie, filters en paginering
+- **Metadata extractie**: titel, auteur, ISBN, uitgever, publicatiejaar, taal,
+  beschrijving, genres en series (uit de EPUB OPF en de bestandsnaam)
+- **Cover extractie**: exporteert cover images uit EPUB-bestanden naar `covers/`
+- **Database**: SQLite database met entiteitstabellen (auteurs, series, genres,
+  talen, uitgevers) en link-tabellen
+- **Webinterface**: catalogus met zoekfunctie, filters en paginering
 - **API**: JSON API voor metadata download
 
 ## Installatie
@@ -19,7 +22,7 @@ cd epub-scanner
 
 # Maak virtual environment
 python3 -m venv .venv
-source .venv/bin/activate  # of on Windows: .venv\Scripts\activate
+source .venv/bin/activate  # of op Windows: .venv\Scripts\activate
 
 # Installeer dependencies
 pip install -r requirements.txt
@@ -29,13 +32,21 @@ pip install -r requirements.txt
 
 ### 1. Metadata scannen
 
-Scan een folder metEPUBbestanden:
+Scan een folder met EPUB-bestanden:
 
 ```bash
-python scan.py "pfad/zu/jeboeken"
+python scan.py "pad/naar/jeboeken"
 ```
 
-Dit scant alleEPUBbestanden in de opgegeven folder, extraheert metadata en covers, en slaat dit op in de database.
+Dit scant alle EPUB-bestanden (recursief) in de opgegeven folder, extraheert
+metadata en covers, en slaat dit op in `data/library.db`.
+
+Handige opties:
+
+```bash
+python scan.py "pad/naar/jeboeken" --db data/library.db --covers covers
+python scan.py "pad/naar/jeboeken" --keep-existing   # bestaande database behouden
+```
 
 ### 2. Webcatalogus starten
 
@@ -53,19 +64,18 @@ Open daarna je browser en ga naar `http://localhost:8080`
 epub-scanner/
 ├── scanner/
 │   ├── __init__.py
-│   ├── epub.py          # EPUB metadata extraction
+│   ├── epub.py          # EPUB metadata extraction (OPF parsing)
 │   ├── cover.py         # Cover image extractie
-│   ├── normalize.py     # Metadata normalisatie
-│   ├── db.py            # Database operaties
-│   └── queries.py       # Zoek- en filter queries
+│   ├── normalize.py     # Metadata normalisatie (taalcodes, auteurs, series)
+│   └── db.py            # Database operaties (schema, upserts, counts)
 ├── templates/           # Flask templates
-├── static/             # CSS, JS, afbeeldingen
-├── data/               # Database ( gegenereerd)
-├── covers/             # Gegenereerde covers
-├── app.py              # Flask webapplicatie
-├── scan.py             # CLI scanner
-├── config.py           # Configuratie
-├── requirements.txt    # Dependencies
+├── static/              # CSS, JS, afbeeldingen
+├── data/                # Database (gegenereerd)
+├── covers/              # Gegenereerde covers
+├── app.py               # Flask webapplicatie
+├── scan.py              # CLI scanner
+├── config.py            # Configuratie
+├── requirements.txt     # Dependencies
 └── .gitignore
 ```
 
@@ -78,6 +88,7 @@ De applicatie biedt een JSON API:
 - `GET /api/series` - Alle series
 - `GET /api/languages` - Alle talen
 - `GET /api/tags` - Alle genres
+- `GET /api/publishers` - Alle uitgevers
 
 ## Features
 
@@ -89,23 +100,14 @@ De applicatie biedt een JSON API:
 
 ### Paginering
 
-- Rolsimplementeerd metinstellingen
-- Overzichtelijke weergave van books
+- 24 boeken per pagina op de hoofdpagina en detailpagina's
+- 100 entiteiten per pagina op de lijstpagina's
 
 ## Bescherming van privacy
 
 - Geen cloud dependencies
-- alle data blijft lokaal
+- Alle data blijft lokaal
 - EPUBs zelf worden niet megeleverd in git
-
-## Ondersteunde talen
-
-De applicatie ondersteunt metadata in meerdere talen, inclusief:
-- Nederlands
-- Engels
-- Duits
-- Frans
-- enzovoort
 
 ## Licentie
 
@@ -121,4 +123,4 @@ Voor vragen of problemen, maak een issue aan.
 
 ---
 
-**EPUB Scanner** - Make yourEPUBcollection accessible
+**EPUB Scanner** - Make your EPUB collection accessible

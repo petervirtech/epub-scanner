@@ -6,6 +6,13 @@
 <div class="languages-list">
     <h1>Talen</h1>
 
+    <div class="search-section">
+        <form method="get" action="{{ url_for('main.languages') }}">
+            <input type="text" name="q" placeholder="Zoek taal..." value="{{ request.args.get('q', '') }}">
+            <button type="submit">Zoeken</button>
+        </form>
+    </div>
+
     {% if language_list %}
     <div class="languages-grid">
         {% for lang in language_list %}
@@ -18,21 +25,12 @@
 
             {% if lang.books %}
             <div class="language-books">
-                {% for book in lang.books[:3] %}
-                <a href="{{ url_for('main.book_detail', book_id=book.id) }}" class="book-link" title="{{ book.title }}">
-                    {% if book.cover_path %}
-                    <img src="{{ url_for('main.serve_cover', filename=book.cover_path.split('/')[-1]) }}" alt="{{ book.title }}">
-                    {% else %}
-                    <div class="no-cover-small">
-                        <span>Geen cover</span>
-                    </div>
-                    {% endif %}
-                </a>
-                {% endfor %}
-
-                {% if lang.books|length > 3 %}
-                <p><em>en {{ lang.books|length - 3 }} meer...</em></p>
-                {% endif %}
+                <h4>Boeken:</h4>
+                <ul>
+                    {% for book in lang.books[:5] %}
+                    <li><a href="{{ url_for('main.book_detail', book_id=book.id) }}">{{ book.title }}</a></li>
+                    {% endfor %}
+                </ul>
             </div>
             {% endif %}
         </div>

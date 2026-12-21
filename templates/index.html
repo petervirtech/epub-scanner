@@ -26,17 +26,14 @@
         </div>
         <div class="book-info">
             <h3><a href="{{ url_for('main.book_detail', book_id=book.id) }}">{{ book.title }}</a></h3>
-            <p class="author">
-                {% if book.authors %}
-                {{ book.authors }}
-                {% else %}
-                Onbekende auteur
-                {% endif %}
-            </p>
 
-            {% if book.tags %}
+            {% if book.author_name %}
+            <p class="author">{{ book.author_name }}</p>
+            {% endif %}
+
+            {% if book.genre %}
             <div class="tags">
-                {% for tag in book.tags.split(',')[:3] %}
+                {% for tag in book.genre.split(',')[:3] %}
                 <span class="tag">{{ tag.strip() }}</span>
                 {% endfor %}
             </div>

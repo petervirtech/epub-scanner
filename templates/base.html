@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}{{ title }}{% endblock %} - EPUB Scanner</title>
+    <title>{% block title %}EPUB Scanner{% endblock %} - EPUB Scanner</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     {% block extra_css %}{% endblock %}
 </head>
@@ -17,6 +17,8 @@
                     <li><a href="{{ url_for('main.authors') }}">Auteurs</a></li>
                     <li><a href="{{ url_for('main.series_list') }}">Series</a></li>
                     <li><a href="{{ url_for('main.tags') }}">Genres</a></li>
+                    <li><a href="{{ url_for('main.languages') }}">Talen</a></li>
+                    <li><a href="{{ url_for('main.publishers') }}">Uitgevers</a></li>
                     <li><a href="{{ url_for('main.stats') }}">Statistieken</a></li>
                 </ul>
             </nav>

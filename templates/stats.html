@@ -33,8 +33,28 @@
         </div>
 
         <div class="stat-card">
-            <h3>Totaal aantalgenres</h3>
+            <h3>Totaal aantal genres</h3>
             <p class="stat-number">{{ total_tags }}</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Met cover</h3>
+            <p class="stat-number">{{ with_cover }}</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Met ISBN</h3>
+            <p class="stat-number">{{ with_isbn }}</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Met publicatiedatum</h3>
+            <p class="stat-number">{{ with_year }}</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Met beschrijving</h3>
+            <p class="stat-number">{{ with_description }}</p>
         </div>
     </div>
 
@@ -46,8 +66,8 @@
             {% for book in recent_books %}
             <div class="book-card">
                 <div class="book-cover">
-                    {% if book.cover_path %}
-                    <img src="{{ url_for('main.serve_cover', filename=book.cover_path.split('/')[-1]) }}" alt="Cover van {{ book.title }}">
+                    {% if book.cover_image %}
+                    <img src="{{ url_for('main.serve_cover', filename=book.cover_image.split('/')[-1]) }}" alt="Cover van {{ book.title }}">
                     {% else %}
                     <div class="no-cover">
                         <span>Geen cover</span>
@@ -57,12 +77,8 @@
                 <div class="book-info">
                     <h3><a href="{{ url_for('main.book_detail', book_id=book.id) }}">{{ book.title }}</a></h3>
 
-                    {% if book.authors %}
-                    <p class="author">
-                        {% for author in book.authors.split(',') %}
-                        <a href="{{ url_for('main.author', author_id=author) }}">{{ author }}</a>{% if not loop.last %}, {% endif %}
-                        {% endfor %}
-                    </p>
+                    {% if book.author_name %}
+                    <p class="author">{{ book.author_name }}</p>
                     {% endif %}
 
                     {% if book.pub_year %}

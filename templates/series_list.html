@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Series{% endblock %}
+
+{% block content %}
+<div class="series-list">
+    <h1>Series</h1>
+
+    <div class="search-section">
+        <form method="get" action="{{ url_for('main.series_list') }}">
+            <input type="text" name="q" placeholder="Zoek serie..." value="{{ request.args.get('q', '') }}">
+            <button type="submit">Zoeken</button>
+        </form>
+    </div>
+
+    {% if series_list %}
+    <div class="series-grid">
+        {% for s in series_list %}
+        <div class="series-card">
+            <h3><a href="{{ url_for('main.series', series_id=s.id) }}">{{ s.series_name }}</a></h3>
+
+            {% if s.book_count %}
+            <p class="series-stats">Aantal boeken: {{ s.book_count }}</p>
+            {% endif %}
+
+            {% if s.books %}
+            <div class="series-books">
+                <h4>Boeken:</h4>
+                <ul>
+                    {% for book in s.books[:5] %}
+                    <li><a href="{{ url_for('main.book_detail', book_id=book.id) }}">{{ book.title }}</a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if total_pages > 1 %}
+    <div class="pagination">
+        {% if page > 1 %}
+        <a href="{{ url_for('main.series_list', page=page-1, q=request.args.get('q', '')) }}" class="prev">← Vorige</a>
+        {% endif %}
+
+        <span>Pagina {{ page }} van {{ total_pages }}</span>
+
+        {% if page < total_pages %}
+        <a href="{{ url_for('main.series_list', page=page+1, q=request.args.get('q', '')) }}" class="next">Volgende →</a>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% else %}
+    <p>Geen series gevonden.</p>
+    {% endif %}
+</div>
+{% endblock %}

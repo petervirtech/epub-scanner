@@ -6,15 +6,22 @@
 <div class="search-results">
     <h1>Zoekresultaten voor: "{{ query }}"</h1>
 
+    <div class="filters">
+        <form method="get" action="{{ url_for('main.search') }}">
+            <input type="text" name="q" placeholder="Zoek titel of beschrijving..." value="{{ query }}">
+            <button type="submit">Zoeken</button>
+        </form>
+    </div>
+
     {% if books %}
-    <p class="result-count">Vond {{ books|length }} boek(en)</p>
+    <p class="result-count">Vond {{ total }} boek(en)</p>
 
     <div class="book-grid">
         {% for book in books %}
         <div class="book-card">
             <div class="book-cover">
-                {% if book.cover_path %}
-                <img src="{{ url_for('main.serve_cover', filename=book.cover_path.split('/')[-1]) }}" alt="Cover van {{ book.title }}">
+                {% if book.cover_image %}
+                <img src="{{ url_for('main.serve_cover', filename=book.cover_image.split('/')[-1]) }}" alt="Cover van {{ book.title }}">
                 {% else %}
                 <div class="no-cover">
                     <span>Geen cover</span>
@@ -24,12 +31,20 @@
             <div class="book-info">
                 <h3><a href="{{ url_for('main.book_detail', book_id=book.id) }}">{{ book.title }}</a></h3>
 
-                {% if book.authors %}
-                <p class="author">
-                    {% for author in book.authors.split(',') %}
-                    <a href="{{ url_for('main.author', author_id=author) }}">{{ author }}</a>{% if not loop.last %}, {% endif %}
-                    {% endfor %}
-                </p>
+                {% if book.author_name %}
+                <p class="author">{{ book.author_name }}</p>
+                {% endif %}
+
+                {% if book.pub_year %}
+                <p class="year">{{ book.pub_year }}</p>
+                {% endif %}
+
+                {% if book.isbn %}
+                <p class="isbn">ISBN: {{ book.isbn }}</p>
+                {% endif %}
+
+                {% if book.publisher %}
+                <p class="publisher">{{ book.publisher }}</p>
                 {% endif %}
 
                 {% if book.description %}
