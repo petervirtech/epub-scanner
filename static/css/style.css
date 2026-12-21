@@ -277,6 +277,107 @@ main {
     line-height: 1;
 }
 
+/* Externe bronnen / enrichment */
+.book-sources,
+.book-manage {
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid #eee;
+}
+
+.book-sources h3,
+.book-manage h3 {
+    margin-bottom: 0.5rem;
+}
+
+#enrich-btn {
+    padding: 0.5rem 1rem;
+    background: #3498db;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+#enrich-btn:disabled {
+    background: #95a5a6;
+    cursor: wait;
+}
+
+.enriched-note {
+    color: #27ae60;
+    margin: 0.5rem 0;
+}
+
+.enrich-loading {
+    color: #7f8c8d;
+    font-style: italic;
+    margin-top: 1rem;
+}
+
+.candidate-card {
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 1rem;
+    margin-top: 1rem;
+    background: #fafafa;
+}
+
+.source-badge {
+    display: inline-block;
+    background: #2c3e50;
+    color: white;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    margin-right: 0.5rem;
+}
+
+.candidate-score {
+    color: #7f8c8d;
+    font-size: 0.85rem;
+}
+
+.candidate-desc {
+    display: block;
+    margin-top: 0.5rem;
+    color: #555;
+}
+
+.candidate-cover {
+    max-width: 120px;
+    max-height: 180px;
+    object-fit: contain;
+    display: block;
+    margin-top: 0.5rem;
+}
+
+.apply-btn {
+    padding: 0.4rem 0.8rem;
+    background: #27ae60;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.apply-btn:hover {
+    background: #219a52;
+}
+
+.delete-btn {
+    padding: 0.5rem 1rem;
+    background: #e74c3c;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.delete-btn:hover {
+    background: #c0392b;
+}
+
 .book-meta {
     flex: 1;
 }

@@ -54,6 +54,11 @@ def init_db(db_path=None):
         epub_version TEXT,
         opf_metadata TEXT,
 
+        -- Enrichment via externe bronnen
+        enriched_source TEXT,
+        enriched_url TEXT,
+        enriched_at TEXT,
+
         -- Timestamps
         added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -170,6 +175,20 @@ def init_db(db_path=None):
     CREATE INDEX IF NOT EXISTS idx_publishers_name ON publishers(publisher_name);
     """)
 
+    conn.commit()
+    conn.close()
+
+
+def migrate(db_path=None):
+    """Voeg kolommen toe die later zijn toegevoegd (bestaande databases)."""
+    if db_path is None:
+        db_path = config.DB_PATH
+
+    conn = sqlite3.connect(db_path)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(books)")}
+    for column in ("enriched_source", "enriched_url", "enriched_at"):
+        if column not in columns:
+            conn.execute(f"ALTER TABLE books ADD COLUMN {column} TEXT")
     conn.commit()
     conn.close()
 

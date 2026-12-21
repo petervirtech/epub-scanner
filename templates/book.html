@@ -87,6 +87,32 @@
         </div>
     </div>
 
+    <div class="book-sources">
+        <h3>Externe bronnen</h3>
+        <p>Zoek dit boek bij externe bronnen en pas de metadata aan als er betere
+           gegevens zijn (taal, auteur, uitgever, jaar, ISBN, genres, beschrijving, cover).</p>
+        <p>
+            <a href="{{ google_url }}" target="_blank" rel="noopener">Google Books</a> |
+            <a href="{{ ol_url }}" target="_blank" rel="noopener">Open Library</a>
+        </p>
+        {% if book.enriched_source %}
+        <p class="enriched-note">Metadata bijgewerkt vanuit
+            <a href="{{ book.enriched_url }}" target="_blank" rel="noopener">{{ book.enriched_source }}</a>
+            {% if book.enriched_at %}op {{ book.enriched_at }}{% endif %}.
+        </p>
+        {% endif %}
+        <button id="enrich-btn" type="button">Zoek opnieuw in externe bronnen</button>
+        <div id="enrich-results"></div>
+    </div>
+
+    <div class="book-manage">
+        <h3>Beheer</h3>
+        <form method="post" action="{{ url_for('main.book_delete', book_id=book.id) }}"
+              onsubmit="return confirm('Verwijder dit boek definitief? Het EPUB-bestand en de cover worden ook van de schijf verwijderd.');">
+            <button type="submit" class="delete-btn">Verwijder dit boek</button>
+        </form>
+    </div>
+
     <div class="book-files">
         <h2>Bronbestanden</h2>
 
@@ -123,4 +149,64 @@
     })();
 </script>
 {% endif %}
+
+<script>
+    (function () {
+        var btn = document.getElementById('enrich-btn');
+        var box = document.getElementById('enrich-results');
+        if (!btn || !box) return;
+
+        function esc(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+            });
+        }
+
+        btn.addEventListener('click', function () {
+            btn.disabled = true;
+            btn.textContent = 'Zoeken...';
+            box.innerHTML = '<p class="enrich-loading">Externe bronnen worden geraadpleegd...</p>';
+            fetch('/book/{{ book.id }}/enrich')
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (!data.candidates || !data.candidates.length) {
+                        box.innerHTML = '<p>Geen resultaten gevonden in externe bronnen.</p>';
+                        return;
+                    }
+                    box.innerHTML = '';
+                    data.candidates.forEach(function (c, i) {
+                        var card = document.createElement('div');
+                        card.className = 'candidate-card';
+                        var parts = [];
+                        if (c.title) parts.push('<strong>' + esc(c.title) + '</strong>');
+                        if (c.authors && c.authors.length) parts.push('Auteur: ' + esc(c.authors.join(', ')));
+                        if (c.publisher) parts.push('Uitgever: ' + esc(c.publisher));
+                        if (c.pub_year) parts.push('Jaar: ' + esc(c.pub_year));
+                        if (c.language) parts.push('Taal: ' + esc(c.language));
+                        if (c.isbn) parts.push('ISBN: ' + esc(c.isbn));
+                        if (c.genres && c.genres.length) parts.push('Genres: ' + esc(c.genres.join(', ')));
+                        if (c.description) parts.push('<span class="candidate-desc">' + esc(c.description.slice(0, 200)) + (c.description.length > 200 ? '...' : '') + '</span>');
+                        card.innerHTML =
+                            '<span class="source-badge">' + esc(c.source) + '</span>' +
+                            (c.score ? ' <span class="candidate-score">score ' + c.score.toFixed(1) + '</span>' : '') +
+                            '<p>' + parts.join(' &middot; ') + '</p>' +
+                            (c.cover_url ? '<img class="candidate-cover" src="' + esc(c.cover_url) + '" alt="Kandidaten-cover">' : '') +
+                            '<p><a href="' + esc(c.source_url) + '" target="_blank" rel="noopener">Bekijk bron</a></p>' +
+                            '<form method="post" action="/book/{{ book.id }}/enrich/apply">' +
+                            '<input type="hidden" name="index" value="' + i + '">' +
+                            '<button type="submit" class="apply-btn">Gebruik deze gegevens</button>' +
+                            '</form>';
+                        box.appendChild(card);
+                    });
+                })
+                .catch(function () {
+                    box.innerHTML = '<p>Fout bij ophalen van externe bronnen.</p>';
+                })
+                .finally(function () {
+                    btn.disabled = false;
+                    btn.textContent = 'Zoek opnieuw in externe bronnen';
+                });
+        });
+    })();
+</script>
 {% endblock %}

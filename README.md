@@ -11,6 +11,10 @@ EPUB-collecties.
 - **Database**: SQLite database met entiteitstabellen (auteurs, series, genres,
   talen, uitgevers) en link-tabellen
 - **Webinterface**: catalogus met zoekfunctie, filters en paginering
+- **Externe bronnen**: per boek links naar Google Books en Open Library, plus
+  een "Zoek opnieuw"-knop om metadata (taal, auteur, uitgever, jaar, ISBN,
+  genres, beschrijving, cover) te verbeteren vanuit die bronnen
+- **Beheer**: boeken verwijderen uit de database én van de schijf (EPUB + cover)
 - **API**: JSON API voor metadata download
 
 ## Installatie
@@ -67,7 +71,8 @@ epub-scanner/
 │   ├── epub.py          # EPUB metadata extraction (OPF parsing)
 │   ├── cover.py         # Cover image extractie
 │   ├── normalize.py     # Metadata normalisatie (taalcodes, auteurs, series)
-│   └── db.py            # Database operaties (schema, upserts, counts)
+│   ├── db.py            # Database operaties (schema, upserts, counts)
+│   └── enrich.py        # Enrichment via Google Books en Open Library
 ├── templates/           # Flask templates
 ├── static/              # CSS, JS, afbeeldingen
 ├── data/                # Database (gegenereerd)

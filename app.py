@@ -1,12 +1,34 @@
 #!/usr/bin/env python3
 """Flask webapplicatie voor de EPUB catalogus."""
-from flask import Flask, Blueprint, abort, jsonify, render_template, request, send_from_directory
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import quote
+
+from flask import (
+    Flask,
+    Blueprint,
+    abort,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    url_for,
+)
 
 import config
+from scanner import db as db_module
+from scanner import enrich, normalize
 from scanner.db import get_connection
 
 app = Flask(__name__)
 app.config["JSON_AS_ASCII"] = False
+
+# Bestaande database bijwerken met latere schema-uitbreidingen.
+try:
+    db_module.migrate()
+except Exception as e:
+    print(f"Migratie overgeslagen: {e}")
 
 main_bp = Blueprint("main", __name__)
 PER_PAGE = 24
@@ -121,7 +143,171 @@ def book_detail(book_id):
             ).fetchall()
         ]
     conn.close()
-    return render_template("book.html", book=book)
+
+    # Links naar externe bronnen (Google Books / Open Library).
+    if book.get("isbn"):
+        google_url = f"https://books.google.com/books?vid=ISBN{book['isbn']}"
+        ol_url = f"https://openlibrary.org/isbn/{book['isbn']}"
+    else:
+        q = quote(f"{book.get('title', '')} {book.get('author_name', '')}".strip())
+        google_url = f"https://www.google.com/search?tbm=bks&q={q}"
+        ol_url = f"https://openlibrary.org/search?q={q}"
+
+    return render_template(
+        "book.html", book=book, google_url=google_url, ol_url=ol_url
+    )
+
+
+@main_bp.route("/book/<int:book_id>/enrich")
+def book_enrich(book_id):
+    """Zoek externe bronnen (Google Books, Open Library) voor dit boek."""
+    conn = get_connection()
+    row = conn.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
+    conn.close()
+    if not row:
+        abort(404)
+    return jsonify({"candidates": enrich.search_all(dict(row))})
+
+
+@main_bp.route("/book/<int:book_id>/enrich/apply", methods=["POST"])
+def book_enrich_apply(book_id):
+    """Pas de gekozen externe kandidaat toe op het boek."""
+    conn = get_connection()
+    row = conn.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
+    if not row:
+        conn.close()
+        abort(404)
+    book = dict(row)
+
+    try:
+        index = int(request.form.get("index", "0"))
+    except ValueError:
+        index = 0
+
+    candidates = enrich.search_all(book)
+    if not candidates or index < 0 or index >= len(candidates):
+        conn.close()
+        abort(400)
+    cand = candidates[index]
+
+    # Titel / subtitel / sort_title
+    title = cand.get("title") or book.get("title", "")
+    main_title, subtitle = normalize.split_title_substring(title)
+
+    # Auteurs: alleen overschrijven als de kandidaat auteurs heeft.
+    author_names = [normalize.format_author_name(a) for a in cand.get("authors") or []]
+    if author_names:
+        author_name = "; ".join(author_names)
+        sortname, lf_name, front_name = normalize.parse_author_name(author_names[0])[1:]
+    else:
+        author_name = book.get("author_name", "")
+        sortname = book.get("author_sortname", "")
+        lf_name = book.get("author_lf_name", "")
+        front_name = book.get("author_front_name", "")
+
+    lang = cand.get("language") or book.get("language_code", "")
+    publisher = cand.get("publisher") or book.get("publisher", "")
+    pub_year = cand.get("pub_year") or book.get("pub_year", 0)
+    published_date = str(pub_year) if pub_year else book.get("published_date", "")
+    isbn = cand.get("isbn") or book.get("isbn", "")
+    description = cand.get("description") or book.get("description", "")
+    genres = cand.get("genres") or []
+
+    # Cover downloaden als de kandidaat er een heeft.
+    cover_image = book.get("cover_image", "")
+    if cand.get("cover_url"):
+        downloaded = enrich.download_cover(
+            cand["cover_url"], config.COVERS_DIR / f"book_{book_id}_enriched.jpg"
+        )
+        if downloaded:
+            cover_image = downloaded
+
+    conn.execute(
+        """
+        UPDATE books
+        SET title = ?, sort_title = ?, subtitle = ?, genre = ?, publisher = ?,
+            published_date = ?, language_code = ?, author_name = ?,
+            author_sortname = ?, author_lf_name = ?, author_front_name = ?,
+            pub_year = ?, isbn = ?, description = ?, cover_image = ?,
+            enriched_source = ?, enriched_url = ?, enriched_at = ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+        """,
+        (
+            main_title,
+            normalize.make_sort_title(main_title),
+            subtitle,
+            genres[0] if genres else book.get("genre", ""),
+            publisher,
+            published_date,
+            lang,
+            author_name,
+            sortname,
+            lf_name,
+            front_name,
+            pub_year,
+            isbn,
+            description,
+            cover_image,
+            cand.get("source", ""),
+            cand.get("source_url", ""),
+            datetime.now().isoformat(timespec="seconds"),
+            book_id,
+        ),
+    )
+
+    if author_names:
+        conn.execute("DELETE FROM book_authors WHERE book_id = ?", (book_id,))
+        for name in author_names:
+            d, s, lf, front = normalize.parse_author_name(name)
+            db_module.link_book_author(conn, book_id, db_module.ensure_author(conn, name, s, lf, front))
+
+    if genres:
+        conn.execute("DELETE FROM book_tags WHERE book_id = ?", (book_id,))
+        for tag in genres:
+            db_module.link_book_tag(conn, book_id, db_module.ensure_tag(conn, tag))
+
+    if lang:
+        db_module.ensure_language(conn, lang)
+    if publisher:
+        db_module.ensure_publisher(conn, publisher)
+
+    conn.commit()
+    db_module.recompute_counts(conn)
+    conn.close()
+    return redirect(url_for("main.book_detail", book_id=book_id))
+
+
+@main_bp.route("/book/<int:book_id>/delete", methods=["POST"])
+def book_delete(book_id):
+    """Verwijder een boek uit de database én het EPUB- en coverbestand van de schijf."""
+    conn = get_connection()
+    row = conn.execute(
+        "SELECT file_path, cover_image FROM books WHERE id = ?", (book_id,)
+    ).fetchone()
+    if not row:
+        conn.close()
+        abort(404)
+    file_path, cover_image = row["file_path"], row["cover_image"]
+
+    conn.execute("DELETE FROM book_authors WHERE book_id = ?", (book_id,))
+    conn.execute("DELETE FROM book_series WHERE book_id = ?", (book_id,))
+    conn.execute("DELETE FROM book_tags WHERE book_id = ?", (book_id,))
+    conn.execute("DELETE FROM books WHERE id = ?", (book_id,))
+    conn.commit()
+    db_module.recompute_counts(conn)
+    conn.close()
+
+    for path in (file_path, cover_image):
+        if path:
+            try:
+                Path(path).unlink()
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                print(f"Kon bestand niet verwijderen ({path}): {e}")
+
+    return redirect(url_for("main.index"))
 
 
 @main_bp.route("/author/<int:author_id>")
