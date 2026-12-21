@@ -7,9 +7,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import config
 
 
-def init_db():
+def get_connection(db_path=None):
+    """Get database connection."""
+    if db_path is None:
+        db_path = config.DB_PATH
+
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db(db_path=None):
     """Initialiseer de database met schema."""
-    conn = sqlite3.connect(config.DB_PATH)
+    if db_path is None:
+        db_path = config.DB_PATH
+
+    conn = sqlite3.connect(db_path)
     conn.execute("PRAGMA foreign_keys = ON")
 
     conn.executescript("""

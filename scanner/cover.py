@@ -1,4 +1,4 @@
-Cover extractie en verwerking van EPUB bestanden.""
+Cover extractie en verwerking vanEPUBbestanden.""
 import zipfile
 import shutil
 from pathlib import Path

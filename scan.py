@@ -31,18 +31,20 @@ def scan_folder(folder_path, db_path=None, max_depth=3):
     if len(epub_files) > 10:
         print(f"  ... en {len(epub_files) - 10} meer")
 
-    # Initialisedatabase
+    # Initialiseer database
     if db_path is None:
         db_path = config.DB_PATH
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    db.init_db(db_path)
 
-    # Open database
+    # Verwijder bestaande database
+    if db_path.exists():
+        db_path.unlink()
+
+    # Initialisedatabase
     conn = db.get_connection(db_path)
 
     scanned = 0
-    errors = False
 
     for EPUB in epub_files:
         try:
@@ -58,105 +60,49 @@ def scan_folder(folder_path, db_path=None, max_depth=3):
             # Pure title from filename
             pure_title = delete_suffix(EPUB.name)
 
-            # Detect series from title
-            series_name = None
-            series_index = None
-            title_no_space = text.no_spaces(pure_title.replace('_', ' '))
-            if match := series.find(title_no_space, 'series'):
-                series_name = match['name']
-                # strip 'series' and digits + signs
-                title = text.title(match['title']).strip()
-                # strip '(series' and digits
-                series_index = match['number']
-
-            # Get authors from metadata如果是多 authors
-            creators = []
+            # Get authors from metadata
+            authors = []
             if metadata.get('creator'):
-                for creator in metadata.get('creator'):
-                    creators.append(creator)
-            if not creators:
-                creators = ['Onbekend']
-            creator_str = '; '.join(creators)
+                authors = [author.strip() for author in metadata.get('creator', '').split(';')]
+            if not authors:
+                authors = ['Onbekend']
+            author_str = '; '.join(authors)
 
             # Get ID via ISBN
-            isbn = text.first_isbn([text.isbn_13(metadata.get('identifier', ''))])
+            isbn = metadata.get('identifier', '')
 
             # Publisher from metadata
-            publisher = text.title(metadata.get('publisher', [''])[0]).strip()
+            publisher = metadata.get('publisher', [''])[0]
 
             # Publish date
-            published = None
-            if metadata.get('published'):
-                date_str = metadata.get('published')[0]  # ISO Format
-                if date_str:
-                    # extraheer Jaar
-                    try:
-                        published = int(text.year(text.normalize(date_str)))
-                    except:
-                        pass
+            published = metadata.get('published', '')
 
-            # ID# from filename
-            secnum = 0
+            # Language
+            language = metadata.get('language', '')
 
-            # tag from content（genres）
-            tags = text.split_comma_separated(metadata.get('tags'))
+            # Subjects/genres
+            subjects = metadata.get('subject', [])
+            if subjects:
+                subjects = [s.strip() for s in subjects]
 
-            # Read description from EPUB, remove newlines
-            desc = text.normalize(metadata.get('description', ''))
-            desc = text.title(desc)  # capitalize
-
-            # Title from metadata?
-            title_text = text.title(metadata.get('title', ''))
-            # Remove newlines, capitalization
-            title_text = text.normalize(title_text)
-
-            # Get cover path
-            cover_path = extract_cover(metadata, db_path, ensure_ascii=False)
-
-            # Remove extension?
-            if file_path.lower().endswith('.epub'):
-                file_path = str(EPUB.with_suffix(''))
-
-            # .epub file
-            if file_path.lower().endswith('.epub'):
-                secnum = text.remove_suffix(file_path, '.epub')
-
-            # calculate file size
-            file_size = 0 if not EPUB.exists() else EPUB.stat().st_size
-
-            # filemtime requires UTC
-            import os
-            file_mtime = os.path.getmtime(EPUB)
-
-            # string representation
-            formatted_metadata = {
-                'title': text.title(metadata.get('title', '').strip()),
-                'author': text.title(metadata.get('creator', '').strip()),
-                'publisher': text.title(metadata.get('publisher', '').strip()),
-                'language': text.language_code(metadata.get('language', '').strip()),
-                'published': metadata.get('published', ''),
-                'identified': text.normalize(metadata.get('identifier', '').strip()),
-                'description': text.normalize(metadata.get('description', '')),
-                'genre': text.split_comma_separated(metadata.get('subject', '')),
-                'cover': cover_path
-            }
+            # Description
+            description = metadata.get('description', '')
+            if description:
+                description = description.strip()
 
             # Store in database
-            conn = db.get_connection(db_path)
-
-            # Ensure book is linked to author
             db.upsert_book(conn, {
-                'title': formatted_metadata['title'],
-                'author': formatted_metadata['author'],
-                'publisher': formatted_metadata['publisher'],
-                'language': formatted_metadata['language'],
-                'published': formatted_metadata['published'],
-                'isbn': formatted_metadata.get('isbn', ''),
-                'description': formatted_metadata['description'],
-                'tags': formatted_metadata.get('genre', []),
+                'title': metadata.get('title', ''),
+                'author': author_str,
+                'publisher': publisher,
+                'language': language,
+                'published': published,
+                'isbn': isbn,
+                'description': description,
+                'tags': subjects,
                 'file_path': file_path,
-                'file_size': file_size,
-                'file_mtime': file_mtime,
+                'file_size': EPUB.stat().st_size if EPUB.exists() else 0,
+                'file_mtime': EPUB.stat().st_mtime if EPUB.exists() else 0,
                 'cover_path': cover_path,
             })
 
@@ -165,48 +111,68 @@ def scan_folder(folder_path, db_path=None, max_depth=3):
 
         except Exception as e:
             print(f"Fout bij {EPUB.name}: {e}")
-            errors = True
 
     conn.close()
 
-    if errors:
-        return 1
-
-    return 0
+    return scanned
 
 
-def extract_cover(epub, output_dir, force=False):
+def extract_cover(epub_path, output_dir):
     """
     Extract cover vanEPUB.
-    Returns pad naar opgeslagen cover, of None.
+    Returns: pad naar opgeslagen cover, of None.
     """
+    from PIL import Image
+    import io
+
+    epub_path = Path(epub_path)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Remove eventual旧cover
-    old_cover = output_dir / 'tmp' / 'cover.jpg'
-    if old_cover.exists():
-        old_cover.unlink()
+    try:
+        with zipfile.ZipFile(epub_path) as z:
+            # vind alle image bestanden
+            image_files = [n for n in z.namelist() if n.lower().endswith((".jpg", ".jpeg", ".png", ".gif"))]
 
-    # zip
-    with zipfile.ZipFile(epub) as zipf:
-        # vind cover image
-        cover_files = [f for f in zipf.namelist()
-                       if f.startswith('OEBPS/Images/') and f.lower().endswith(('.jpg', '.jpeg', '.png', '.gif'))]
+            if not image_files:
+                return None
 
-        if not cover_files:
-            return None
+            # first image met 'cover' erin, of de eerste
+            cover_image = None
+            for img in image_files:
+                if "cover" in img.lower():
+                    cover_image = img
+                    break
 
-        # export
-        cover_path = output_dir / 'tmp' / 'cover.jpg'
-        with zipf.open(cover_files[0]) as img_file:
-            img_data = img_file.read()
+            if cover_image is None:
+                cover_image = image_files[0]
 
-        img = Image.open(io.BytesIO(img_data))
-        img = img.convert('RGB')
-        img.save(cover_path, 'JPEG', quality=85, optimize=True)
+            output_path = output_dir / f"{epub_path.stem}_cover.jpg"
 
-        return str(cover_path)
+            with z.open(cover_image) as img_file:
+                img_data = img_file.read()
+
+            img = Image.open(io.BytesIO(img_data))
+
+            # convert naar RGB
+            if img.mode != "RGB":
+                img = img.convert("RGB")
+
+            # resize tot maximum breedte
+            max_width = 1200
+            if img.width > max_width:
+                ratio = max_width / img.width
+                new_height = int(img.height * ratio)
+                img = img.resize((max_width, new_height), Image.Resampling.LANCZOS)
+
+            # save
+            img.save(output_path, "JPEG", quality=85, optimize=True)
+
+            return str(output_path)
+
+    except Exception as e:
+        print(f"Fout bij extractie van cover van {epub_path}: {e}")
+        return None
 
 
 def delete_suffix(path):

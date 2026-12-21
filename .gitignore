@@ -28,7 +28,7 @@ ENV/
 *.db
 *.sqlite
 *.sqlite3
-data/
+data/*
 !data/.gitkeep
 
 # EPUB folder (large binary files)
@@ -36,7 +36,8 @@ Nederlandstalige boeken/
 *.epub
 
 # Covers (generated files)
-covers/
+covers/*
+!covers/.gitkeep
 
 # IDE
 .vscode/

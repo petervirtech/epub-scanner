@@ -1,4 +1,4 @@
-Database query functies voor het scannen en ophalen van boeken.
+"Database query functies voor het scannen en ophalen van boeken."""
 import sqlite3
 import sys
 from pathlib import Path
