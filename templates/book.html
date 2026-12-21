@@ -5,13 +5,18 @@
 {% block content %}
 <div class="book-detail">
     <div class="book-header">
-        <div class="book-cover-large">
-            {% if book.cover_image %}
-            <img src="{{ url_for('main.serve_cover', filename=book.cover_image.split('/')[-1]) }}" alt="Cover van {{ book.title }}">
-            {% else %}
-            <div class="no-cover-large">
-                <span>Geen cover</span>
+        <div>
+            <div class="book-cover-large" id="cover-large">
+                {% if book.cover_image %}
+                <img src="{{ url_for('main.serve_cover', filename=book.cover_image.split('/')[-1]) }}" alt="Cover van {{ book.title }}">
+                {% else %}
+                <div class="no-cover-large">
+                    <span>Geen cover</span>
+                </div>
+                {% endif %}
             </div>
+            {% if book.cover_image %}
+            <p class="cover-hint">Klik op de cover om te vergroten</p>
             {% endif %}
         </div>
 
@@ -98,4 +103,24 @@
         {% endif %}
     </div>
 </div>
+
+{% if book.cover_image %}
+<div class="lightbox" id="lightbox" role="dialog" aria-label="Cover vergroot">
+    <button class="lightbox-close" id="lightbox-close" aria-label="Sluiten">&times;</button>
+    <img id="lightbox-img" src="{{ url_for('main.serve_cover', filename=book.cover_image.split('/')[-1]) }}" alt="Cover van {{ book.title }}">
+</div>
+<script>
+    (function () {
+        var cover = document.getElementById('cover-large');
+        var lightbox = document.getElementById('lightbox');
+        if (!cover || !lightbox) return;
+        function open() { lightbox.classList.add('open'); }
+        function close() { lightbox.classList.remove('open'); }
+        cover.addEventListener('click', open);
+        document.getElementById('lightbox-close').addEventListener('click', close);
+        lightbox.addEventListener('click', function (e) { if (e.target === lightbox) close(); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    })();
+</script>
+{% endif %}
 {% endblock %}

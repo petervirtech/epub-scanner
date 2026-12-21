@@ -17,7 +17,7 @@
         <div class="book-card">
             <div class="book-cover">
                 {% if book.cover_image %}
-                <img src="{{ url_for('main.serve_cover', filename=book.cover_image.split('/')[-1]) }}" alt="Cover van {{ book.title }}">
+                <a href="{{ url_for('main.book_detail', book_id=book.id) }}"><img src="{{ url_for('main.serve_cover', filename=book.cover_image.split('/')[-1]) }}" alt="Cover van {{ book.title }}"></a>
                 {% else %}
                 <div class="no-cover">
                     <span>Geen cover</span>
